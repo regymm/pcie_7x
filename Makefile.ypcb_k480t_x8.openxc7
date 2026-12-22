@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: MIT
+
+DB_DIR ?= /prjxray-db
+
+BUILDDIR := ${CURDIR}/build
+TOP := pcie_7x_top_aximm_ypcb_480t_x8
+XDC := ${CURDIR}/pcie_7x_ypcb_k480t_x8.xdc
+
+CHIPFAM := kintex7
+PART := xc7k480tffg1156-2
+
+LOGFILE := ${BUILDDIR}/top.log
+
+SOURCES := \
+	./src/xilinx_pcie_mmcm.v \
+	./src/axis128_pcie_to_csr.v \
+	./src/pcie_7x_x8.v \
+	./src/pcie_axi_rx.v \
+	./src/pcie_axi_tx.v \
+	./src/pcie_block_x8.v \
+	./src/pcie_brams.v \
+	./src/pcie_tx_thrtl_ctl.v \
+	./src/pipe_wrapper_gtx_x8.v \
+	./src/aximm-minimal/pcie_7x_top_aximm_ypcb_480t_x8.v
+
+all: ${BUILDDIR} ${BUILDDIR}/top.bit
+
+${BUILDDIR}:
+	mkdir -m 777 -p ${BUILDDIR}
+
+${BUILDDIR}/top.json: ${SOURCES}
+	yosys -p "synth_xilinx -flatten -abc9 -arch xc7 -nosrl -top ${TOP}; write_json ${BUILDDIR}/top.json" $^ > ${LOGFILE} 2>&1
+
+# Requires openXC7/nextpnr with GTXE2_COMMON QPLL_CFG parameter pass-through (Upper Band 27'h0680181)
+${BUILDDIR}/top.fasm: ${BUILDDIR}/top.json
+	nextpnr-himbaechel --device ${PART} -o xdc=${XDC} --json ${BUILDDIR}/top.json -o fasm=$@ >> ${LOGFILE} 2>&1
+
+${BUILDDIR}/top.frames: ${BUILDDIR}/top.fasm
+	fasm2frames --part ${PART} --db-root ${DB_DIR}/${CHIPFAM} $< > $@ 2>> ${LOGFILE}
+
+${BUILDDIR}/top.bit: ${BUILDDIR}/top.frames
+	xc7frames2bit --part_file ${DB_DIR}/${CHIPFAM}/${PART}/part.yaml --part_name ${PART} --frm_file $< --output_file $@ >> ${LOGFILE} 2>&1
+
+.PHONY: clean
+clean:
+	@rm -rf ${BUILDDIR}

@@ -109,7 +109,13 @@ wire                    axi_end_packet = axi_beat_live && s_axis_tx_tlast;
 // TRN DW2 maps to AXI DW1                                                    //
 // TRN DW3 maps to AXI DW0                                                    //
 //----------------------------------------------------------------------------//
-assign trn_td = {reg_tdata[31:0], reg_tdata[63:32]};
+generate
+if (C_DATA_WIDTH == 128) begin : gen_tx_128
+  assign trn_td = {reg_tdata[31:0], reg_tdata[63:32], reg_tdata[95:64], reg_tdata[127:96]};
+end else begin : gen_tx_64
+  assign trn_td = {reg_tdata[31:0], reg_tdata[63:32]};
+end
+endgenerate
 
 
 //----------------------------------------------------------------------------//
@@ -181,7 +187,13 @@ assign disable_trn = reg_disable_trn || !trn_lnk_up;
 // Convert STRB to RREM. Here, we are converting the encoding method for the  //
 // location of the EOF from AXI (tkeep) to TRN flavor (rrem).                 //
 //----------------------------------------------------------------------------//
-assign trn_trem    = reg_tkeep[7];
+generate
+if (C_DATA_WIDTH == 128) begin : gen_trem_128
+  assign trn_trem = reg_tkeep[15] ? 2'b11 : reg_tkeep[11] ? 2'b10 : reg_tkeep[7] ? 2'b01 : 2'b00;
+end else begin : gen_trem_64
+  assign trn_trem = reg_tkeep[7];
+end
+endgenerate
 
 //----------------------------------------------------------------------------//
 // Create remaining TRN signals                                               //

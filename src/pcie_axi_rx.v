@@ -53,7 +53,7 @@ module pcie_7x_0_axi_basic_rx_pipeline #(
   parameter C_DATA_WIDTH = 64,           // RX/TX interface data width
   parameter C_FAMILY     = "X7",          // Targeted FPGA family
   // Do not override parameters below this line
-  parameter REM_WIDTH  = 1, // trem/rrem width
+  parameter REM_WIDTH  = (C_DATA_WIDTH == 128) ? 2 : 1, // trem/rrem width
   parameter KEEP_WIDTH = C_DATA_WIDTH / 8               // KEEP width
   ) (
 
@@ -170,7 +170,13 @@ end
 // TRN DW1 maps to AXI DW2  TRN DW1 maps to AXI DW0
 // TRN DW2 maps to AXI DW1
 // TRN DW3 maps to AXI DW0
-assign trn_rd_DW_swapped = {trn_rd[31:0], trn_rd[63:32]};
+generate
+if (C_DATA_WIDTH == 128) begin : gen_rx_128
+  assign trn_rd_DW_swapped = {trn_rd[31:0], trn_rd[63:32], trn_rd[95:64], trn_rd[127:96]};
+end else begin : gen_rx_64
+  assign trn_rd_DW_swapped = {trn_rd[31:0], trn_rd[63:32]};
+end
+endgenerate
 
 // Create special buffer which locks in the proper value of TDATA depending
 // on whether the user is throttling or not. This buffer has three states:
@@ -272,9 +278,16 @@ assign m_axis_rx_tkeep = reg_tkeep;
 //       previous values. The need for these two values is described below.   //
 //----------------------------------------------------------------------------//
 // 64-bit interface: contains 2 DWORDs per cycle, for a total of 8 bytes
-//  - tkeep has only two possible values here, 0xFF or 0x0F
-assign tkeep      = trn_rrem      ? 8'hFF : 8'h0F;
-assign tkeep_prev = trn_rrem_prev ? 8'hFF : 8'h0F;
+//  - tkeep has only two possible values here, 0xFF or 0x0F (64-bit) or 16-bit masks (128-bit)
+generate
+if (C_DATA_WIDTH == 128) begin : gen_tkeep_128
+  assign tkeep      = !trn_reof      ? 16'hFFFF : (trn_rrem == 2'b11 ? 16'hFFFF : trn_rrem == 2'b10 ? 16'h0FFF : trn_rrem == 2'b01 ? 16'h00FF : 16'h000F);
+  assign tkeep_prev = !trn_reof_prev ? 16'hFFFF : (trn_rrem_prev == 2'b11 ? 16'hFFFF : trn_rrem_prev == 2'b10 ? 16'h0FFF : trn_rrem_prev == 2'b01 ? 16'h00FF : 16'h000F);
+end else begin : gen_tkeep_64
+  assign tkeep      = trn_rrem      ? 8'hFF : 8'h0F;
+  assign tkeep_prev = trn_rrem_prev ? 8'hFF : 8'h0F;
+end
+endgenerate
 
 //----------------------------------------------------------------------------//
 // Create is_sof                                                              //
@@ -287,11 +300,15 @@ assign tkeep_prev = trn_rrem_prev ? 8'hFF : 8'h0F;
 //                      5'b10000 (sof @ byte 0)    128, 64, 32                //
 //                      5'b00000 (sof not present) 128, 64, 32                //
 //----------------------------------------------------------------------------//
-assign is_sof      = {(trn_rsof && !trn_rsrc_dsc), // bit 4:   enable
-					  4'b0000};                    // bit 3-0: hardwired 0
-
-assign is_sof_prev = {(trn_rsof_prev && !trn_rsrc_dsc_prev), // bit 4
-					  4'b0000};                              // bit 3-0
+generate
+if (C_DATA_WIDTH == 128) begin : gen_sof_128
+  assign is_sof      = {(trn_rsof && !trn_rsrc_dsc), (trn_rsof && !trn_rsrc_dsc && !trn_rrem[1]), 3'b000};
+  assign is_sof_prev = {(trn_rsof_prev && !trn_rsrc_dsc_prev), (trn_rsof_prev && !trn_rsrc_dsc_prev && !trn_rrem_prev[1]), 3'b000};
+end else begin : gen_sof_64
+  assign is_sof      = {(trn_rsof && !trn_rsrc_dsc), 4'b0000};
+  assign is_sof_prev = {(trn_rsof_prev && !trn_rsrc_dsc_prev), 4'b0000};
+end
+endgenerate
 
 //----------------------------------------------------------------------------//
 // Create is_eof                                                              //
@@ -306,15 +323,15 @@ assign is_sof_prev = {(trn_rsof_prev && !trn_rsrc_dsc_prev), // bit 4
 //                      5'b10011 (eof @ byte 3)`   128, 64, 32                //
 //                      5'b00011 (eof not present) 128, 64, 32                //
 //----------------------------------------------------------------------------//
-assign is_eof      = {trn_reof,      // bit 4:   enable
-					  1'b0,          // bit 3:   hardwired 0
-					  trn_rrem,      // bit 2:   encoded eof loc from block
-					  2'b11};        // bit 1-0: hardwired 1
-
-assign is_eof_prev = {trn_reof_prev, // bit 4:   enable
-					  1'b0,          // bit 3:   hardwired 0
-					  trn_rrem_prev, // bit 2:   encoded eof loc from block
-					  2'b11};        // bit 1-0: hardwired 1
+generate
+if (C_DATA_WIDTH == 128) begin : gen_eof_128
+  assign is_eof      = {trn_reof,      trn_rrem[1:0],      2'b11};
+  assign is_eof_prev = {trn_reof_prev, trn_rrem_prev[1:0], 2'b11};
+end else begin : gen_eof_64
+  assign is_eof      = {trn_reof,      1'b0, trn_rrem,      2'b11};
+  assign is_eof_prev = {trn_reof_prev, 1'b0, trn_rrem_prev, 2'b11};
+end
+endgenerate
 
 //----------------------------------------------------------------------------//
 // Create trn_rdst_rdy                                                        //
