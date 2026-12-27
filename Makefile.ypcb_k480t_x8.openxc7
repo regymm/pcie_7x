@@ -35,7 +35,10 @@ ${BUILDDIR}/top.json: ${SOURCES}
 ${BUILDDIR}/top.fasm: ${BUILDDIR}/top.json
 	nextpnr-himbaechel --device ${PART} -o xdc=${XDC} --json ${BUILDDIR}/top.json -o fasm=$@ >> ${LOGFILE} 2>&1
 
-${BUILDDIR}/top.frames: ${BUILDDIR}/top.fasm
+${BUILDDIR}/top.patched.fasm: ${BUILDDIR}/top.fasm
+	python3 ${CURDIR}/scripts/patch_fasm_ypcb_x8.py $< $@ >> ${LOGFILE} 2>&1
+
+${BUILDDIR}/top.frames: ${BUILDDIR}/top.patched.fasm
 	fasm2frames --part ${PART} --db-root ${DB_DIR}/${CHIPFAM} $< > $@ 2>> ${LOGFILE}
 
 ${BUILDDIR}/top.bit: ${BUILDDIR}/top.frames

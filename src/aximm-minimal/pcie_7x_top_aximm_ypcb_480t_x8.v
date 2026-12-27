@@ -73,6 +73,7 @@ module pcie_7x_top_aximm_ypcb_480t_x8 (
         .PCIE_GT_DEVICE                ("GTX"),
         .PCIE_USE_MODE                 ("3.0"),
         .ALLOW_X8_GEN2                 ("TRUE"),
+        .PCIE_ASYNC_EN                 ("TRUE"), // RXCDR_CFG[63]=1 for SSC + Quad 115 GTGREFCLK
         .C_DATA_WIDTH                  (128),
         .TRN_DW                        ("TRUE"),
         .LINK_CAP_MAX_LINK_SPEED       (4'h2),

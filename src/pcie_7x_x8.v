@@ -322,7 +322,7 @@ module pcie_7x_x8 # (
 	parameter         PCIE_GT_DEVICE = "GTP",
 	parameter         PCIE_CHAN_BOND = 1,
 	parameter         PCIE_PLL_SEL   = "CPLL",
-	parameter         PCIE_ASYNC_EN  = "FALSE",
+	parameter         PCIE_ASYNC_EN  = (LINK_CAP_MAX_LINK_WIDTH >= 6'h08) ? "TRUE" : "FALSE",
 	parameter         PCIE_TXBUF_EN  = "FALSE",
 	parameter         PL_INTERFACE = "FALSE",
 	parameter         CFG_MGMT_IF = "FALSE",

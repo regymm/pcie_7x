@@ -63,3 +63,8 @@ set_property IOSTANDARD LVCMOS18 [get_ports {led[1]}]
 set_property IOSTANDARD LVCMOS18 [get_ports {led[2]}]
 
 create_clock -name clk_50 -period 20.000 [get_ports clk_50]
+# PCIe Gen2 x8 PIPE / user clock domains (PIPE_PCLK_IN clocks TXUSRCLK/RXUSRCLK and RXCHBONDO->RXCHBONDI)
+create_clock -name pcie_pclk -period 4.000 [get_nets pcie_7x_x8_i.PIPE_PCLK_IN]
+create_clock -name pcie_userclk2 -period 4.000 [get_nets {user_clk pcie_7x_x8_i.PIPE_USERCLK2_IN}]
+create_clock -name pcie_userclk1 -period 2.000 [get_nets pcie_7x_x8_i.PIPE_USERCLK1_IN]
+create_clock -name pcie_oobclk -period 4.000 [get_nets pcie_7x_x8_i.PIPE_OOBCLK_IN]
