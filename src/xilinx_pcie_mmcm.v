@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: CERN-OHL-P
 //
-// Copyright 2022-2024 Wavelet Lab
-//
-// USDR PROJECT
-// CLEAN
+// Copyright 2022-2024 Wavelet Lab (original 1-clock MMCM wrapper)
+// Extended for 7-Series PCIe Gen2 x8 dual-userclk (500 MHz userclk1 + 250 MHz userclk2)
+// and SSC-synchronous 100 MHz refclk_bufg_o export for Quad 115 GTXE2_COMMON GTGREFCLK.
 //
 module xilinx_pci_mmcm #(
-    parameter PCIE_LANE          = 1,                       // PCIe number of lanes
-    parameter PCIE_LINK_SPEED    = 1,                       // PCIe link speed
-    parameter PCIE_USERCLK_FREQ  = 2,                       // PCIe user clock 1 frequency
+    parameter PCIE_LANE          = 1,
+    parameter PCIE_LINK_SPEED    = 1,
+    parameter PCIE_USERCLK_FREQ  = 2,
+    parameter PCIE_USERCLK2_FREQ = PCIE_USERCLK_FREQ,
     parameter PCIE_GEN1_MODE     = 0,
     parameter PCIE_ALT_CLOCK     = 0
 )(
@@ -21,6 +21,8 @@ module xilinx_pci_mmcm #(
     output                      pclk_o,
     output                      dclk_o,
     output                      userclk_o,
+    output                      userclk2_o,
+    output                      refclk_bufg_o,
     output                      mmcm_lock_o,
 
     output                      clk_50mhz_o,
@@ -33,16 +35,20 @@ localparam          CLKFBOUT_MULT_F  = 10;
 localparam          CLKIN1_PERIOD    = 10;
 localparam          CLKOUT0_DIVIDE_F = 8;
 localparam          CLKOUT1_DIVIDE   = 4;
-localparam          CLKOUT2_DIVIDE   = (PCIE_USERCLK_FREQ == 5) ?  2 : // 500 Mhz
-                                       (PCIE_USERCLK_FREQ == 4) ?  4 : // 250 Mhz
-                                       (PCIE_USERCLK_FREQ == 3) ?  8 : // 125 Mhz
-                                       (PCIE_USERCLK_FREQ == 1) ? 32 : // 31.25 Mhz
-                                                                  16;  // 62.5 Mhz
-localparam          CLKOUT3_DIVIDE   = 8;
+localparam          CLKOUT2_DIVIDE   = (PCIE_USERCLK_FREQ == 5) ?  2 : // 500 MHz
+                                       (PCIE_USERCLK_FREQ == 4) ?  4 : // 250 MHz
+                                       (PCIE_USERCLK_FREQ == 3) ?  8 : // 125 MHz
+                                       (PCIE_USERCLK_FREQ == 1) ? 32 : // 31.25 MHz
+                                                                  16;  // 62.5 MHz
+localparam          CLKOUT3_DIVIDE   = (PCIE_USERCLK2_FREQ == 5) ?  2 : // 500 MHz
+                                       (PCIE_USERCLK2_FREQ == 4) ?  4 : // 250 MHz
+                                       (PCIE_USERCLK2_FREQ == 3) ?  8 : // 125 MHz
+                                       (PCIE_USERCLK2_FREQ == 1) ? 32 : // 31.25 MHz
+                                                                   16;  // 62.5 MHz
 
-localparam          CLKOUT4_DIVIDE   = 20; // 50 Mhz
-localparam          CLKOUT5_DIVIDE   = 5;  //200 Mhz
-localparam          CLKOUT6_DIVIDE   = 3;  //333 Mhz
+localparam          CLKOUT4_DIVIDE   = 20; // 50 MHz
+localparam          CLKOUT5_DIVIDE   = 5;  // 200 MHz
+localparam          CLKOUT6_DIVIDE   = 3;  // 333 MHz
 
 wire [1:0]                  refclk;
 wire                        refclk_sel;
@@ -51,6 +57,7 @@ wire                        clk_125mhz;
 wire                        clk_125mhz_buf;
 wire                        clk_250mhz;
 wire                        userclk1;
+wire                        userclk2_raw;
 reg                         pclk_sel = 1'd0;
 
 wire                        pclk_1;
@@ -76,6 +83,8 @@ begin
 end
 
 BUFG txoutclk0_i(.I(refclk_i[0]), .O(refclk[0]));
+assign refclk_bufg_o = refclk[0];
+
 generate
   if (PCIE_ALT_CLOCK) begin
     BUFG txoutclk1_i(.I(refclk_i[1]), .O(refclk[1]));
@@ -91,19 +100,19 @@ MMCME2_ADV #(
     .CLKOUT4_CASCADE            ("FALSE"),
     .COMPENSATION               ("ZHOLD"),
     .STARTUP_WAIT               ("FALSE"),
-    .DIVCLK_DIVIDE              (DIVCLK_DIVIDE), // /1
-    .CLKFBOUT_MULT_F            (CLKFBOUT_MULT_F), // 100 * 10 = 1000 MHz (PLL)
+    .DIVCLK_DIVIDE              (DIVCLK_DIVIDE),
+    .CLKFBOUT_MULT_F            (CLKFBOUT_MULT_F),
     .CLKFBOUT_PHASE             (0.000),
     .CLKFBOUT_USE_FINE_PS       ("FALSE"),
-    .CLKOUT0_DIVIDE_F           (CLKOUT0_DIVIDE_F), // 1000 / 8 = 125 MHz
+    .CLKOUT0_DIVIDE_F           (CLKOUT0_DIVIDE_F),
     .CLKOUT0_PHASE              (0.000),
     .CLKOUT0_DUTY_CYCLE         (0.500),
     .CLKOUT0_USE_FINE_PS        ("FALSE"),
-    .CLKOUT1_DIVIDE             (CLKOUT1_DIVIDE), // 1000 / 4 = 250 MHz
+    .CLKOUT1_DIVIDE             (CLKOUT1_DIVIDE),
     .CLKOUT1_PHASE              (0.000),
     .CLKOUT1_DUTY_CYCLE         (0.500),
     .CLKOUT1_USE_FINE_PS        ("FALSE"),
-    .CLKOUT2_DIVIDE             (CLKOUT2_DIVIDE), // 1000 / 16 = 62.5 MHz
+    .CLKOUT2_DIVIDE             (CLKOUT2_DIVIDE),
     .CLKOUT2_PHASE              (0.000),
     .CLKOUT2_DUTY_CYCLE         (0.500),
     .CLKOUT2_USE_FINE_PS        ("FALSE"),
@@ -127,15 +136,13 @@ MMCME2_ADV #(
     .CLKIN2_PERIOD              (CLKIN1_PERIOD),
     .REF_JITTER1                (0.010)
 ) mmcm_i (
-     //---------- Input ------------------------------------
     .CLKIN1                     (refclk[1]),
     .CLKIN2                     (refclk[0]),
-    .CLKINSEL                   (refclk_sel),  // High = CLKIN1, Low = CLKIN2
+    .CLKINSEL                   (refclk_sel),
     .CLKFBIN                    (mmcm_fb),
     .RST                        (!rst_n_i),
     .PWRDWN                     (1'd0),
 
-    //---------- Output ------------------------------------
     .CLKFBOUT                   (mmcm_fb),
     .CLKFBOUTB                  (),
     .CLKOUT0                    (clk_125mhz),
@@ -144,29 +151,26 @@ MMCME2_ADV #(
     .CLKOUT1B                   (),
     .CLKOUT2                    (userclk1),
     .CLKOUT2B                   (),
-    .CLKOUT3                    (),
+    .CLKOUT3                    (userclk2_raw),
     .CLKOUT3B                   (),
     .CLKOUT4                    (clk_50mhz),
     .CLKOUT5                    (clk_200mhz),
     .CLKOUT6                    (clk_333mhz),
     .LOCKED                     (mmcm_lock),
 
-    //---------- Dynamic Reconfiguration -------------------
     .DCLK                       (1'b0),
-    .DADDR                      (0),
+    .DADDR                      (7'd0),
     .DEN                        (1'b0),
     .DWE                        (1'b0),
     .DI                         (16'h0000),
     .DO                         (),
     .DRDY                       (),
 
-    //---------- Dynamic Phase Shift -----------------------
     .PSCLK                      (1'd0),
     .PSEN                       (1'd0),
     .PSINCDEC                   (1'd0),
     .PSDONE                     (),
 
-    //---------- Status ------------------------------------
     .CLKINSTOPPED               (),
     .CLKFBSTOPPED               ()
 );
@@ -193,18 +197,25 @@ endgenerate
 
 generate
 if (PCIE_LINK_SPEED != 1) begin: dclk_i_bufg
-  BUFGCE dclk_i(.I(clk_125mhz), .O(dclk_o), .CE(pipeclk_en_i));
+  BUFG dclk_i(.I(clk_125mhz), .O(dclk_o));
 end else begin : dclk_i
   assign dclk_o = clk_125mhz_buf;
 end
 endgenerate
-
 
 generate
 if (PCIE_GEN1_MODE == 1'b1 && PCIE_USERCLK_FREQ == 3) begin: userclk1_i1_no_bufg
     assign userclk1_1 = pclk_1;
 end else begin : userclk1_i1
     BUFG usrclk1_i1(.I(userclk1), .O(userclk1_1));
+end
+endgenerate
+
+generate
+if (PCIE_USERCLK2_FREQ == PCIE_USERCLK_FREQ) begin: userclk2_same
+    assign userclk2_o = userclk1_1;
+end else begin: userclk2_bufg
+    BUFG usrclk2_i1(.I(userclk2_raw), .O(userclk2_o));
 end
 endgenerate
 
@@ -217,18 +228,17 @@ begin
     pclk_sel <= 1'd0;
   end else begin
     if (&pclk_sel_reg2)
-      pclk_sel <= 1'd1; // 250Mhz
+      pclk_sel <= 1'd1; // 250 MHz
     else if (&(~pclk_sel_reg2))
-      pclk_sel <= 1'd0; // 125Mhz
+      pclk_sel <= 1'd0; // 125 MHz
     else
       pclk_sel <= pclk_sel;
-
   end
 end
 
-BUFG clk_50mhz_i (.I(clk_50mhz),  .O(clk_50mhz_o));
-BUFG clk_200mhz_i(.I(clk_200mhz), .O(clk_200mhz_o));
-BUFG clk_300mhz_i(.I(clk_333mhz), .O(clk_333mhz_o));
+assign clk_50mhz_o  = 1'b0;
+assign clk_200mhz_o = 1'b0;
+assign clk_333mhz_o = 1'b0;
 
 assign pclk_o      = pclk;
 assign mmcm_lock_o = mmcm_lock;
