@@ -265,6 +265,8 @@ module pipe_wrapper_gtx # (
     //---------- GTX Wrapper Output ------------------------
     wire             gt_txresetdone;
     wire             gt_rxresetdone;
+    wire             gt_txresetdone_reg;
+    wire             gt_rxresetdone_reg;
     wire             gt_rxcdrlock;
     wire        [PCIE_LANE-1:0]     gt_rxvalid;
     wire        [PCIE_LANE-1:0]     gt_phystatus;
@@ -316,6 +318,9 @@ module pipe_wrapper_gtx # (
     localparam TX_RXDETECT_REF = (((PCIE_USE_MODE == "1.0") || (PCIE_USE_MODE == "1.1"))
                                   && (PCIE_SIM_MODE == "FALSE")) ? 3'b000 : 3'b011;
 
+    // OOBCLK_SEL: 1 = CLKRSVD[0] pin (default), 0 = reference clock
+    localparam OOBCLK_SEL = (PCIE_OOBCLK_MODE == 0) ? 1'd0 : 1'd1;
+
     //---------- Select PCS_RSVD_ATTR ----------------------
     //  [0]: 1 = enable latch when bypassing TX buffer, 0 = disable latch when using TX buffer 
     //  [1]: 1 = enable manual TX sync,                 0 = enable auto TX sync
@@ -332,8 +337,6 @@ module pipe_wrapper_gtx # (
                                 : ((PCIE_TXBUF_EN == "TRUE")  && (PCIE_TXSYNC_MODE == 0) && (PCIE_RXSYNC_MODE == 0))
                                 ? {44'h0000000001C, OOBCLK_SEL, 3'd6}   // use buf + manual sync
                                 : {44'h0000000001C, OOBCLK_SEL, 3'd7};  // default
-    // OOBCLK_SEL: 1 = CLKRSVD[0] pin (default), 0 = reference clock
-    localparam OOBCLK_SEL = (PCIE_OOBCLK_MODE == 0) ? 1'd0 : 1'd1;
 
     (* ASYNC_REG = "TRUE", SHIFT_EXTRACT = "NO" *) reg reset_n_reg1;
     (* ASYNC_REG = "TRUE", SHIFT_EXTRACT = "NO" *) reg reset_n_reg2;
@@ -581,8 +584,6 @@ module pipe_wrapper_gtx # (
     assign sync_txdlyen[0] = txdlyen;
         
     // TODO: check on real hw
-    wire gt_txresetdone_reg;
-    wire gt_rxresetdone_reg;
     wire rst_idle_reg;
     two_beats #(.BEATS(2), .RSTVAL(0)) gt_txresetdone_beats (.clk(PIPE_PCLK_IN), .rst(rst_cpllreset), .sig(gt_txresetdone), .out(gt_txresetdone_reg));
     two_beats #(.BEATS(2), .RSTVAL(0)) gt_rxresetdone_beats (.clk(PIPE_PCLK_IN), .rst(rst_cpllreset), .sig(gt_rxresetdone), .out(gt_rxresetdone_reg));

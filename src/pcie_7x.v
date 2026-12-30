@@ -460,7 +460,11 @@ wire PIPE_PCLK_IN;
 wire PIPE_USERCLK1_IN;
 wire PIPE_USERCLK2_IN;
 
+wire clock_locked;
+wire [0:0] phystatus_rst;
 reg reg_clock_locked;
+reg phy_rdy_n;
+
 always @(posedge PIPE_PCLK_IN or negedge clock_locked) begin
 	if (!clock_locked) reg_clock_locked <=  1'b0;
 	else reg_clock_locked <=  1'b1;
@@ -471,7 +475,6 @@ always @(posedge PIPE_PCLK_IN) begin
 end
 
 // PIPE Interface Wires, PIPE to PCIE_2_1
-reg                  phy_rdy_n;
 wire                 pipe_rx0_polarity;
 wire                 pipe_tx_deemph;
 wire [2:0]           pipe_tx_margin;
@@ -1042,8 +1045,6 @@ wire [255:0]                       gt_rx_data_wire              ;
 wire [  7:0]                       gt_rx_elec_idle_wire         ;
 wire [ 23:0]                       gt_rx_status_wire            ;
 wire [  7:0]                       gt_rx_valid_wire             ;
-wire [0:0]                         phystatus_rst                ;
-wire                               clock_locked                 ;
 
 wire PIPE_TXOUTCLK_OUT;
 wire PIPE_DCLK_IN;

@@ -260,6 +260,8 @@ module pipe_wrapper # (
     //---------- GTX Wrapper Output ------------------------
     wire             gt_txresetdone;
     wire             gt_rxresetdone;
+    wire             gt_txresetdone_reg;
+    wire             gt_rxresetdone_reg;
     wire        [PCIE_LANE-1:0]     gt_rxvalid;
     wire        [PCIE_LANE-1:0]     gt_phystatus;
     wire        [PCIE_LANE-1:0]     gt_txratedone;
@@ -560,8 +562,6 @@ module pipe_wrapper # (
     assign sync_txdlyen[0] = txdlyen;
         
     // TODO: check on real hw
-    wire gt_txresetdone_reg;
-    wire gt_rxresetdone_reg;
     wire rst_idle_reg;
     two_beats #(.BEATS(2), .RSTVAL(0)) gt_txresetdone_beats (.clk(PIPE_PCLK_IN), .rst(rst_cpllreset), .sig(gt_txresetdone), .out(gt_txresetdone_reg));
     two_beats #(.BEATS(2), .RSTVAL(0)) gt_rxresetdone_beats (.clk(PIPE_PCLK_IN), .rst(rst_cpllreset), .sig(gt_rxresetdone), .out(gt_rxresetdone_reg));
