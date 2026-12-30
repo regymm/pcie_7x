@@ -24,6 +24,10 @@ module pcie_7x_top_aximm # (
   
   output      [3:0] led
 );
+  wire                                        user_clk;
+  wire                                        user_reset;
+  wire                                        user_lnk_up;
+
   // basic state monitoring by LEDs
   //reg [3:0] led_reg;
   //assign led = {1'b0, 1'b0, gt_reset_fsm[4:3]};
@@ -75,15 +79,12 @@ module pcie_7x_top_aximm # (
 	  //end
   //end
 
-  wire                                        user_clk;
-  wire                                        user_reset;
-  wire                                        user_lnk_up;
-
   // Tx
   wire                                        s_axis_tx_tready;
   wire [3:0]                                  s_axis_tx_tuser;
   wire [C_DATA_WIDTH-1:0]                     s_axis_tx_tdata;
   wire [KEEP_WIDTH-1:0]                       s_axis_tx_tkeep;
+  wire [1:0]                                  s_axis_tx_tkeep_2;
   wire                                        s_axis_tx_tlast;
   wire                                        s_axis_tx_tvalid;
 
@@ -455,7 +456,6 @@ axis_pcie_to_al_us #(
 	.m_al_rready(m_al_rready)
 );
 
-wire [1:0]s_axis_tx_tkeep_2;
 assign s_axis_tx_tkeep = {{4{s_axis_tx_tkeep_2[1]}}, {4{s_axis_tx_tkeep_2[0]}}};
 
 wire [31:0] s_axi_awaddr;

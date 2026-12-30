@@ -20,22 +20,30 @@ module pcie_7x_top_aximm_msi # (
   
   output      [3:0] led
 );
+  wire                                        user_clk;
+  wire                                        user_reset;
+  wire                                        user_lnk_up;
+
   // basic state monitoring by LEDs
   assign led = ~{2'b00, user_reset, user_lnk_up};
   wire [4:0]gt_reset_fsm;
   wire [5:0]pl_ltssm_state;
-
-  wire                                        user_clk;
-  wire                                        user_reset;
-  wire                                        user_lnk_up;
 
   // Tx
   wire                                        s_axis_tx_tready;
   wire [3:0]                                  s_axis_tx_tuser;
   wire [C_DATA_WIDTH-1:0]                     s_axis_tx_tdata;
   wire [KEEP_WIDTH-1:0]                       s_axis_tx_tkeep;
+  wire [1:0]                                  s_axis_tx_tkeep_2;
   wire                                        s_axis_tx_tlast;
   wire                                        s_axis_tx_tvalid;
+
+  // MSI
+  wire                                        msi_enable;
+  wire                                        intx_msi_request;
+  wire                                        intx_msi_grant;
+  wire [2:0]                                  msi_vector_width;
+  wire [4:0]                                  msi_vector_num;
 
   // Rx
   wire [C_DATA_WIDTH-1:0]                     m_axis_rx_tdata;
@@ -247,7 +255,6 @@ axis_pcie_to_al_us #(
 	.m_al_rready(m_al_rready)
 );
 
-wire [1:0]s_axis_tx_tkeep_2;
 assign s_axis_tx_tkeep = {{4{s_axis_tx_tkeep_2[1]}}, {4{s_axis_tx_tkeep_2[0]}}};
 
 wire [31:0] s_axi_awaddr;
@@ -324,12 +331,6 @@ axil_to_al #(
 	.m_al_rvalid(m_al_rvalid),
 	.m_al_rready(m_al_rready)
 );
-
-wire msi_enable;
-wire intx_msi_request;
-wire intx_msi_grant;
-wire [2:0]msi_vector_width;
-wire [4:0]msi_vector_num;
 
 // Instantiate axil_minimum
 axil_minimum_msi #(
